@@ -204,17 +204,19 @@
 .ny-chip:active { transform: scale(.95); }
 .ny-chip:first-child { margin-left: auto; }
 .ny-chip:last-child { margin-right: auto; }
+.ny-chip { padding-top: 7px; }
+/* poklon je u toku (ne apsolutno) — uvek stoji iznad broja sa razmakom; kad je kartica niska,
+   poklon se smanji (flex-shrink) umesto da se preklopi sa brojem */
 .ny-chip img {
-  position: absolute;
-  top: 7px;
-  left: 50%;
+  flex: 0 1 auto;
+  min-height: 0;
   width: 46px;
   height: 46px;
+  margin-bottom: auto;
   object-fit: contain;
-  transform: translateX(-50%);
 }
-.ny-chip b { font-size: 16px; line-height: 1.1; }
-.ny-chip small { font: 600 9px system-ui, sans-serif; letter-spacing: .12em; opacity: .8; }
+.ny-chip b { margin-top: 6px; font-size: 16px; line-height: 1.1; }
+.ny-chip small { margin-top: 1px; font: 600 9px/1.2 system-ui, sans-serif; letter-spacing: .12em; opacity: .8; }
 .ny-chip__lock { position: absolute; top: 18px; left: 50%; width: 22px; transform: translateX(-50%); color: rgba(255, 255, 255, .8); }
 .ny-chip.is-locked { opacity: .62; }
 .ny-chip.is-empty { opacity: .5; }

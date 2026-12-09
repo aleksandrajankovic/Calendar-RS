@@ -88,9 +88,13 @@ export function attachFlipListener() {
 }
 
 // Zlatna srećka (novogodišnja tema): folija, isprekidan okvir, pahulje i natpis odluke dana
-function fitLines(ctx, text, maxWidth, maxSize, family) {
+const LINE_H = 1.12;
+
+// Najveći font pri kom odluka staje u zadatu širinu I visinu (prelama se u koliko god redova treba)
+function fitLines(ctx, text, maxWidth, maxHeight, maxSize, family) {
   const words = String(text).split(/\s+/).filter(Boolean);
-  for (let size = maxSize; size >= 14; size -= 2) {
+  let fit = null;
+  for (let size = maxSize; size >= 11; size -= 1) {
     ctx.font = `700 ${size}px ${family}`;
     const lines = [];
     let line = "";
@@ -103,11 +107,21 @@ function fitLines(ctx, text, maxWidth, maxSize, family) {
       }
     }
     if (line) lines.push(line);
+    fit = { lines, size };
     const widest = Math.max(...lines.map((l) => ctx.measureText(l).width));
-    if (lines.length <= 3 && widest <= maxWidth) return { lines, size };
+    if (widest <= maxWidth && lines.length * size * LINE_H <= maxHeight) return fit;
   }
-  ctx.font = `700 14px ${family}`;
-  return { lines: [String(text)], size: 14 };
+  return fit || { lines: [String(text)], size: 11 };
+}
+
+// Mali natpis (kicker / "ogrebi…") — smanji ga ako je širi od okvira
+function fitSmall(ctx, text, maxWidth, size) {
+  let s = size;
+  for (; s > 7; s -= 0.5) {
+    ctx.font = `800 ${s}px system-ui, sans-serif`;
+    if (ctx.measureText(text).width <= maxWidth) break;
+  }
+  return s;
 }
 
 function drawGoldCover(ctx, w, h, { text, kicker, sub, family }) {
@@ -138,36 +152,55 @@ function drawGoldCover(ctx, w, h, { text, kicker, sub, family }) {
   ctx.stroke();
   ctx.restore();
 
+  // sav tekst staje UNUTAR okvira: kicker, odluka (koliko god duga) i donji natpis
+  const baseSmall = Math.max(9, Math.round(w / 34));
+  const insetX = pad + Math.max(12, w * 0.04);
+  const insetY = pad + Math.max(8, baseSmall * 0.9);
+  const gap = Math.max(6, baseSmall * 0.8);
+  const innerW = w - insetX * 2;
+
+  ctx.letterSpacing = "2px";
+  const kickerSize = kicker ? fitSmall(ctx, kicker, innerW, baseSmall) : 0;
+  const subSize = sub ? fitSmall(ctx, sub, innerW, baseSmall) : 0;
+  ctx.letterSpacing = "0px";
+
+  const smallH = (kicker ? kickerSize + gap : 0) + (sub ? subSize + gap : 0);
+  const availH = h - insetY * 2 - smallH;
+  const { lines, size } = fitLines(ctx, text, innerW, availH, Math.round(Math.min(w / 9, h / 4.2)), family);
+  const lineH = size * LINE_H;
+  const blockH = smallH + lineH * lines.length;
+
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  const { lines, size } = fitLines(ctx, text, w * 0.8, Math.round(Math.min(w / 9, h / 4.2)), family);
-  const lineH = size * 1.05;
-  const smallSize = Math.max(9, Math.round(w / 34));
-  const blockH = smallSize * 2 + lineH * lines.length + smallSize * 2.4;
-  let y = h / 2 - blockH / 2 + smallSize;
+  let y = h / 2 - blockH / 2;
 
-  ctx.fillStyle = "rgba(61,38,2,0.75)";
-  ctx.font = `800 ${smallSize}px system-ui, sans-serif`;
-  ctx.letterSpacing = "2px";
-  ctx.fillText(kicker, w / 2, y);
-  y += smallSize + lineH / 2 + 4;
+  if (kicker) {
+    ctx.fillStyle = "rgba(61,38,2,0.75)";
+    ctx.font = `800 ${kickerSize}px system-ui, sans-serif`;
+    ctx.letterSpacing = "2px";
+    ctx.fillText(kicker, w / 2, y + kickerSize / 2);
+    y += kickerSize + gap;
+  }
 
   ctx.letterSpacing = "0px";
   ctx.font = `700 ${size}px ${family}`;
   for (const l of lines) {
+    const ly = y + lineH / 2;
     ctx.fillStyle = "rgba(255,255,255,0.45)";
-    ctx.fillText(l, w / 2, y + 1);
+    ctx.fillText(l, w / 2, ly + 1);
     ctx.fillStyle = "#3d2602";
-    ctx.fillText(l, w / 2, y);
+    ctx.fillText(l, w / 2, ly);
     y += lineH;
   }
 
-  y += smallSize * 0.9;
-  ctx.fillStyle = "rgba(61,38,2,0.7)";
-  ctx.font = `700 ${smallSize}px system-ui, sans-serif`;
-  ctx.letterSpacing = "2px";
-  ctx.fillText(sub, w / 2, y);
-  ctx.letterSpacing = "0px";
+  if (sub) {
+    y += gap;
+    ctx.fillStyle = "rgba(61,38,2,0.7)";
+    ctx.font = `800 ${subSize}px system-ui, sans-serif`;
+    ctx.letterSpacing = "2px";
+    ctx.fillText(sub, w / 2, y + subSize / 2);
+    ctx.letterSpacing = "0px";
+  }
 }
 
 function getAnonUserId() {
