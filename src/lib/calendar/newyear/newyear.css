@@ -414,6 +414,8 @@ main[data-ny-fit="tiny"] .ny-rg { margin-top: 6px; }
   #promo-dialog.ny-dialog:has(.ny-scratch) { max-width: 880px; }
   /* duži tekst se skroluje desno — popup ne raste preko ove visine */
   #promo-dialog.ny-dialog:has(.ny-scratch) { max-height: min(80vh, 640px); }
+  /* bez dodatnog razmaka na vrhu (mt-6) — slika i sadržaj stoje tačno po sredini popupa */
+  #promo-dialog.ny-dialog #promo-content:has(> .ny-scratch) { margin-top: 0; }
 }
 /* telefon: panel odozdo */
 @media (max-width: 767px) {
@@ -599,19 +601,17 @@ main[data-ny-fit="tiny"] .ny-rg { margin-top: 6px; }
   .ny-scratch {
     grid-template-areas: "card head" "card info" "card foot";
     grid-template-columns: 440px 1fr;
-    grid-template-rows: auto minmax(0, 1fr) auto;
+    /* desna kolona je visoka koliko njen sadržaj i centrirana uz karticu — isti razmaci između
+       naslova, teksta i dugmeta; dugačak tekst se i dalje skroluje (minmax(0, …)) */
+    grid-template-rows: auto minmax(0, max-content) auto;
+    align-content: center;
     column-gap: 28px;
-    row-gap: 18px;
+    row-gap: 22px;
   }
   .ny-scratch__title { font-size: 26px; }
-  .ny-card { align-self: start; }
-  /* posle grebanja kartica zauzme celu visinu leve kolone (kao poster): slika zadatka cela u sredini,
-     zamućena kopija popunjava ostatak — nema praznog prostora ispod banera, kakav god da je tekst */
-  .ny-scratch.is-revealed .ny-card {
-    align-self: stretch;
-    aspect-ratio: auto !important;
-    min-height: 248px;
-  }
+  /* kartica uvek zadržava svoj oblik (16:9, ili oblik šireg banera) i stoji po sredini leve kolone —
+     slika 880×495 popunjava je od ivice do ivice, bez zamućenih traka */
+  .ny-card { align-self: center; }
   .ny-scratch.is-revealed .ny-card > img.ny-card__bg { filter: blur(22px) brightness(.5) saturate(1.25); }
   .ny-hint { text-align: left; }
 }
