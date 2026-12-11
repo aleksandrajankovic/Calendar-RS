@@ -29,6 +29,8 @@ export default function CalendarGrid({
   dayTo = null,
   confetti = null,
   visualTitleEnd = null,
+  countdownTargetIso = null,
+  countdownLabel = null,
 }) {
   const { cells, daysPayload, dayFrom: from, dayTo: to } = buildCalendarData({
     year,
@@ -75,6 +77,9 @@ export default function CalendarGrid({
             year={year}
             month={month}
             titleEnd={visualTitleEnd}
+            countdownTargetIso={countdownTargetIso}
+            countdownLabel={countdownLabel}
+            adminPreview={adminPreview}
           />
         </div>
       )}

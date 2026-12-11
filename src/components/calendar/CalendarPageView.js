@@ -147,7 +147,8 @@ export default function CalendarPageView({
               {calendarTitle || "\u00A0"}
             </TitleTag>}
 
-            <CountdownTimer targetIso={countdownTargetIso} label={countdownLabel} />
+            {/* novogodišnja tema: pre otvaranja brojač stoji preko zamagljenog vizuala (CalendarNewYear), ne preko ilustracije */}
+            {!isNewYear && <CountdownTimer targetIso={countdownTargetIso} label={countdownLabel} />}
 
             {/* Admin info: plutajući panel dole desno (ne preko vizuala); klik na "Admin" ga skuplja */}
             {isAdmin && (
@@ -234,6 +235,8 @@ export default function CalendarPageView({
                 dayTo={dayTo}
                 confetti={confetti}
                 visualTitleEnd={visualTitleEnd}
+                countdownTargetIso={countdownTargetIso}
+                countdownLabel={countdownLabel}
               />
             </div>
 

@@ -7,6 +7,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalS
 import { rowdies } from "@/app/fonts";
 import { getOpenedDays } from "@/lib/calendar/calendarProgress";
 import { GIFT_OPEN } from "@/lib/calendar/giftOpen/giftOpenConfig";
+import { useCountdown } from "@/components/calendar/CountdownTimer";
 
 const WEEKDAYS = ["NED", "PON", "UTO", "SRE", "ČET", "PET", "SUB"];
 const MONTHS = [
@@ -365,7 +366,36 @@ function LockIcon({ className }) {
   );
 }
 
-export default function CalendarNewYear({ days, year, month, titleEnd = null }) {
+const pad2 = (n) => String(n).padStart(2, "0");
+
+// Odbrojavanje preko zamagljenog vizuala pre otvaranja kalendara (umesto brojača preko ilustracije)
+function HeroCountdown({ remaining }) {
+  const units = [
+    [remaining?.days, remaining?.days === 1 ? "dan" : "dana"],
+    [remaining?.hours, "sati"],
+    [remaining?.minutes, "min"],
+    [remaining?.seconds, "sek"],
+  ];
+  return (
+    <span className="ny-cd" role="timer" aria-live="off">
+      {units.map(([v, l], i) => (
+        <span key={l} className="ny-cd__unit">
+          {i > 0 && <span className="ny-cd__sep" aria-hidden="true">:</span>}
+          <span className="ny-cd__box">
+            <b className={rowdies.className}>{v == null ? "--" : pad2(v)}</b>
+            <small>{l}</small>
+          </span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+export default function CalendarNewYear({ days, year, month, titleEnd = null, countdownTargetIso = null, countdownLabel = null, adminPreview = false }) {
+  const countdown = useCountdown(countdownTargetIso);
+  // Pre otvaranja (traje odbrojavanje, a nijedan dan sa poklonom još nije stigao): ceo vizual je zamagljen,
+  // preko njega stoji brojač. Admin vidi kalendar normalno.
+  const preOpen = countdown.visible && !adminPreview && !days.some((d) => d.hasPromo && !d.isFuture);
   // svi dani kampanje (opseg meseca iz admina), ne samo oni sa promocijom
   const gifts = days;
   const opened = useOpenedDays(year, month);
@@ -439,6 +469,12 @@ export default function CalendarNewYear({ days, year, month, titleEnd = null }) 
 
   return (
     <div ref={rootRef} className={`ny ${rowdies.variable}`}>
+      {preOpen && (
+        <div className="ny-preopen" role="dialog" aria-modal="true" aria-label={countdownLabel || "Kalendar se otvara za"}>
+          <span className={`ny-preopen__label ${rowdies.className}`}>{countdownLabel || "Kalendar se otvara za"}</span>
+          <HeroCountdown remaining={countdown.remaining} />
+        </div>
+      )}
       {/* Kartica izabranog dana — ceo dugme otvara poklon (osim zaključanog); na telefonu se prevlači */}
       <div className="ny-hero-wrap" ref={heroWrapRef}>
       <button

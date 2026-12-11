@@ -17,7 +17,8 @@ function pad(n) {
   return String(n).padStart(2, "0");
 }
 
-export default function CountdownTimer({ targetIso, label = "Do prve promocije" }) {
+// Odbrojavanje do targetIso. visible = da li treba prikazati brojač (isto na serveru i klijentu do mount-a)
+export function useCountdown(targetIso) {
   const target = new Date(targetIso).getTime();
   // Vreme se računa tek u browseru (posle mount-a). Da se računa i na serveru,
   // sekunde (i sat, zbog UTC vremenske zone na serveru) se ne bi poklopile sa
@@ -37,11 +38,15 @@ export default function CountdownTimer({ targetIso, label = "Do prve promocije" 
     return () => clearInterval(id);
   }, [target]);
 
-  if (!Number.isFinite(target)) return null;
   // Odbrojavanje davno prošlo — ne prikazuj ni placeholder (prag od 1 dan da
   // server i klijent sigurno daju isti rezultat)
-  if (!mounted && target < Date.now() - 86400000) return null;
-  if (mounted && !remaining) return null;
+  const visible = Number.isFinite(target) && (mounted ? Boolean(remaining) : target >= Date.now() - 86400000);
+  return { visible, remaining };
+}
+
+export default function CountdownTimer({ targetIso, label = "Do prve promocije" }) {
+  const { visible, remaining } = useCountdown(targetIso);
+  if (!visible) return null;
 
   // Pre mount-a: isti raspored sa "--" da ne bi bilo pomeranja sadržaja (CLS)
   const units = [
