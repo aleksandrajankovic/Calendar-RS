@@ -440,6 +440,8 @@ main[data-ny-fit="tiny"] .ny-rg { margin-top: 6px; }
     background: rgba(255, 255, 255, .3);
   }
   #promo-dialog.ny-dialog #promo-close { top: 18px; right: 16px; }
+  /* zlatne konfete (Effects → Gold foil) iznad panela — panel pokriva skoro ceo ekran, pa bi ispod njega bile nevidljive */
+  #promo-modal.ny-modal .slot-confetti { z-index: 4; }
 }
 
 /* ---------- srećka u pop-upu ---------- */

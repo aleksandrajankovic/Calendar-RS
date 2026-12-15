@@ -212,7 +212,9 @@ function usePlaceOnVisual(ref, titleEnd, layoutKey) {
           const next = h - visBottom > 4 && visBottom > 360 ? Math.round(h - visBottom) : 0;
           clearTimeout(timer);
           timer = setTimeout(() => {
-            if (Math.abs(next - cut) < 3) return;
+            // samo kad se odsečeni deo poveća: kad korisnik skroluje sajt naniže i dno postane vidljivo,
+            // raspored ostaje kakav je bio pri ulasku (kartica se ne razvlači)
+            if (next < cut + 3) return;
             cut = next;
             place();
           }, 120);
