@@ -45,6 +45,8 @@ const GAP = 14;
 const BOTTOM_GAP = 20;
 const MAX_FILL = 110;
 const MAX_GIFT = 220;
+// koliko vrha slike sme da se odseče (udeo visine slike) pre nego što kartica pređe preko naslova
+const MAX_CROP = 0.09;
 
 // layoutKey: izabrani dan i da li je otvoren — kartica se tada iznova crta, pa se ponovo smešta i popunjava
 function usePlaceOnVisual(ref, titleEnd, layoutKey) {
@@ -58,19 +60,35 @@ function usePlaceOnVisual(ref, titleEnd, layoutKey) {
     if (!wrap || !img) return;
     const desktop = matchMedia("(min-width: 768px)");
 
+    const drawnHeight = () => {
+      const r = img.getBoundingClientRect();
+      return img.naturalHeight * Math.max(r.width / img.naturalWidth, r.height / img.naturalHeight);
+    };
     // tačka na slici (udeo visine) → px od vrha dokumenta
     const imageY = (fraction) => {
       const r = img.getBoundingClientRect();
-      const scale = Math.max(r.width / img.naturalWidth, r.height / img.naturalHeight);
-      const drawnH = img.naturalHeight * scale;
-      const posY = parseFloat(getComputedStyle(img).objectPosition.split(" ")[1]) / 100 || 0;
-      return r.top + scrollY + (r.height - drawnH) * posY + drawnH * fraction;
+      const drawnH = drawnHeight();
+      const pos = getComputedStyle(img).objectPosition.split(" ")[1] || "0%";
+      const offset = pos.endsWith("%") ? (r.height - drawnH) * (parseFloat(pos) / 100 || 0) : parseFloat(pos) || 0;
+      return r.top + scrollY + offset + drawnH * fraction;
     };
+
+    // Ugrađen kroz iframe (meridianbet.rs/sr/promo-calendar): iframe zna da bude viši od prostora koji mu
+    // sajt ostavlja, pa se dno ne vidi. IntersectionObserver (radi i cross-origin) kaže koliko je dna
+    // odsečeno — kalendar se smešta u deo koji se zaista vidi. Bez iframe-a cut je uvek 0.
+    let cut = 0;
+    const avail = () => innerHeight - cut;
+    // Vrh slike sme malo da se odseče (nebo i lampice) da kartica ne bi prešla preko naslova sa vizuala
+    const setCrop = (px) => (img.style.objectPosition = px > 0 ? `50% ${-Math.round(px)}px` : "");
 
     const page = document.documentElement;
     const main = root.closest("main");
-    // koliko stranica viri ispod ekrana (paginacija i oznaka 18+ ulaze u račun) — 0 = bez skrola
-    const overflow = () => Math.max(0, page.scrollHeight - innerHeight);
+    // koliko stranica viri ispod ekrana (paginacija ulazi u račun) — 0 = bez skrola
+    const overflow = () => {
+      const pag = main?.querySelector(".ny-pag");
+      const bottom = pag ? pag.getBoundingClientRect().bottom + scrollY + 4 : 0;
+      return Math.max(0, page.scrollHeight - innerHeight, Math.ceil(bottom - avail()));
+    };
     const pad = () => parseFloat(wrap.style.paddingTop) || 0;
     const setPad = (px) => (wrap.style.paddingTop = `${Math.max(0, Math.round(px))}px`);
 
@@ -79,7 +97,7 @@ function usePlaceOnVisual(ref, titleEnd, layoutKey) {
       const top = wrap.getBoundingClientRect().top + scrollY; // prirodan početak (ispod naslova iz admina)
       const hero = root.querySelector(".ny-hero");
       const blockH = root.getBoundingClientRect().height;
-      const vh = innerHeight;
+      const vh = avail();
       const isDesktop = desktop.matches;
       const end = isDesktop ? endDesktop : endMobile;
       let p;
@@ -119,7 +137,7 @@ function usePlaceOnVisual(ref, titleEnd, layoutKey) {
       const { hero, gift, gimg } = parts();
       const pag = main?.querySelector(".ny-pag");
       if (!hero || !gift || !pag) return;
-      const extra = Math.min(MAX_FILL, Math.floor(innerHeight - BOTTOM_GAP - pag.getBoundingClientRect().bottom));
+      const extra = Math.min(MAX_FILL, Math.floor(avail() - BOTTOM_GAP - pag.getBoundingClientRect().bottom));
       if (extra < 8) return;
       const heroH = hero.offsetHeight;
       // zaključan dan nema sliku poklona — tada raste samo kartica
@@ -143,15 +161,25 @@ function usePlaceOnVisual(ref, titleEnd, layoutKey) {
 
     const place = () => {
       resetFill();
+      setCrop(0);
+      const last = LEVELS.length - 1;
       for (let i = 0; i < LEVELS.length; i++) {
         setLevel(i);
         const anchored = placeOnce();
         if (!overflow()) return fill();
         // bez naslova na vizualu kartica nije vezana za tačku na slici — prvo se samo pomeri naviše
-        // (sa naslovom: prvo se smanjuje, da kartica ne pređe preko naslova)
-        if (!anchored || i >= 2) {
+        if (!anchored) {
           setPad(pad() - overflow());
           if (!overflow()) return fill();
+          continue;
+        }
+        // sa naslovom: prvo svi kompaktni rasporedi, pa odsecanje vrha slike (naslov ide naviše
+        // zajedno sa slikom), i tek na kraju kartica prelazi preko naslova
+        if (i === last) {
+          setCrop(Math.min(overflow(), drawnHeight() * MAX_CROP));
+          placeOnce();
+          if (overflow()) setPad(pad() - overflow());
+          return fill();
         }
       }
     };
@@ -169,7 +197,39 @@ function usePlaceOnVisual(ref, titleEnd, layoutKey) {
       }
     };
     addEventListener("resize", onResize);
+
+    let io = null;
+    let timer = 0;
+    if (window.top !== window.self && "IntersectionObserver" in window) {
+      const probe = document.createElement("div");
+      probe.setAttribute("aria-hidden", "true");
+      probe.style.cssText = "position:fixed;left:0;right:0;bottom:0;height:50%;pointer-events:none;visibility:hidden";
+      document.body.appendChild(probe);
+      io = new IntersectionObserver(
+        ([e]) => {
+          const h = innerHeight;
+          const visBottom = e.isIntersecting ? e.intersectionRect.bottom : h / 2;
+          const next = h - visBottom > 4 && visBottom > 360 ? Math.round(h - visBottom) : 0;
+          clearTimeout(timer);
+          timer = setTimeout(() => {
+            if (Math.abs(next - cut) < 3) return;
+            cut = next;
+            place();
+          }, 120);
+        },
+        { threshold: Array.from({ length: 101 }, (_, i) => i / 100) },
+      );
+      io.observe(probe);
+      io.probe = probe;
+    }
+
     return () => {
+      clearTimeout(timer);
+      if (io) {
+        io.disconnect();
+        io.probe.remove();
+      }
+      setCrop(0);
       img.removeEventListener("load", place);
       desktop.removeEventListener("change", place);
       removeEventListener("resize", onResize);
