@@ -302,6 +302,7 @@ export function initCalendarInteractions(rootSelector = "#calendar-root", { open
     // grebalica: poklon (ikonica) se prvo otvori, pa iskoči pop-up
     if (giftTheme && giftOpenApplies(entry)) {
       const started = playGiftOpen(btn, {
+        entry,
         onReveal: () => {
           giftBusy = false;
           openModal(entry, { overlayFadeDuration: 200 });

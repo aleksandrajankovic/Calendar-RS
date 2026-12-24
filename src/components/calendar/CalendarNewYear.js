@@ -6,7 +6,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { rowdies } from "@/app/fonts";
 import { getOpenedDays } from "@/lib/calendar/calendarProgress";
-import { GIFT_OPEN } from "@/lib/calendar/giftOpen/giftOpenConfig";
+import { GIFT_OPEN, giftFor } from "@/lib/calendar/giftOpen/giftOpenConfig";
 import { useCountdown } from "@/components/calendar/CountdownTimer";
 
 const WEEKDAYS = ["NED", "PON", "UTO", "SRE", "ČET", "PET", "SUB"];
@@ -216,6 +216,7 @@ function usePlaceOnVisual(ref, titleEnd, layoutKey) {
             // raspored ostaje kakav je bio pri ulasku (kartica se ne razvlači)
             if (next < cut + 3) return;
             cut = next;
+            document.documentElement.style.setProperty("--ny-cut", `${cut}px`); // čita i scena posebnih dana (cinema.js)
             place();
           }, 120);
         },
@@ -521,7 +522,13 @@ export default function CalendarNewYear({ days, year, month, titleEnd = null, co
   const sel = gifts.find((d) => d.day === selected) || gifts[0];
   const selState = stateOf(sel, opened);
   const isGift = (d) => !GIFT_OPEN.onlyScratch || d.scratch;
-  const iconOf = (d) => (opened.has(d.day) && isGift(d) && GIFT_OPEN.openedIcon ? GIFT_OPEN.openedIcon : d.icon);
+  // posebni dani (giftOpenConfig: special) imaju svoj poklon; velika kartica može imati drugu sliku od trake (hero)
+  const iconOf = (d, hero = false) => {
+    const g = giftFor({ year, month, day: d.day });
+    const open = opened.has(d.day) && isGift(d);
+    if (hero) return (open && g.heroOpenedIcon) || g.heroIcon || d.icon;
+    return (open && g.openedIcon) || g.icon || d.icon;
+  };
   const dateLabel = (d) => `${d.day}. ${MONTHS[month]}`;
 
   const scrollStrip = (dir) => {
@@ -564,7 +571,7 @@ export default function CalendarNewYear({ days, year, month, titleEnd = null, co
             <img src={GIFT_OPEN.openedIcon || "/rive/poklon-otvoren.webp"} alt="" className="ny-hero__ghost" draggable="false" />
           ) : selState !== "locked" && sel.icon ? (
             // eslint-disable-next-line @next/next/no-img-element -- ikonica se menja (otvoren poklon), a giftOpen čita njen položaj
-            <img src={iconOf(sel)} alt="" data-promo-icon data-gift-managed draggable="false" />
+            <img src={iconOf(sel, true)} alt="" data-promo-icon data-gift-managed draggable="false" />
           ) : null}
           {selState === "locked" && <LockIcon className="ny-hero__lock" />}
         </span>
@@ -591,7 +598,11 @@ export default function CalendarNewYear({ days, year, month, titleEnd = null, co
         </span>
 
         <span className="ny-hero__cta">
-          {selState === "locked" ? `OTVARA SE ${sel.day}.${month + 1}.` : selState === "empty" ? "NEMA POKLONA" : CTA[selState]}
+          {selState === "locked"
+            ? `OTVARA SE ${sel.day}.${month + 1}.`
+            : selState === "empty"
+              ? "NEMA POKLONA"
+              : (selState !== "opened" && giftFor({ year, month, day: sel.day }).cta) || CTA[selState]}
         </span>
       </button>
       </div>

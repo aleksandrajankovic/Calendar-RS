@@ -1,6 +1,7 @@
 // src/lib/scratch/renderScratchModal.js
 import { getExclusiveBadgeLabel } from "@/lib/calendar/promoCategoryStyles";
 import { esc } from "../escapeHtml";
+import { giftFor } from "@/lib/calendar/giftOpen/giftOpenConfig";
 import { responsibleGamingHtml } from "@/lib/calendar/newyear/responsibleGaming";
 
 export const flipHintText = (lang) => (lang === "sr" ? "Dodirni za detalje" : "Tap for details");
@@ -234,7 +235,7 @@ export function renderScratchNewYear({
   return `
   <div class="ny-scratch">
     <div class="ny-scratch__head">
-      <img src="/rive/poklon-otvoren.webp" alt="" />
+      <img src="${esc(giftFor({ year, month, day }).openedIcon || "/rive/poklon-otvoren.webp")}" alt="" />
       <div>
         <div class="ny-scratch__title">${headTitle}</div>
         ${dateLabel ? `<div class="ny-scratch__date">${dateLabel}</div>` : ""}

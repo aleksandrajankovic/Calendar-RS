@@ -1,9 +1,12 @@
 // Animacija otvaranja poklona preko ikonice dana, pre pop-upa sa grebalicom.
 // Rive (ako /rive/poklon.riv postoji i učitan je unapred), inače CSS verzija.
-import { GIFT_OPEN } from "./giftOpenConfig";
+import { GIFT_OPEN, giftFor } from "./giftOpenConfig";
 import { getOpenedDays } from "@/lib/calendar/calendarProgress";
+import { startCinema, cinemaTarget, sceneRoot } from "./cinema";
+import { startCalm } from "./calm";
 
-let rivePrep = null; // Promise<{ mod, buf } | null>
+const rivePrep = new Map(); // src → Promise<{ mod, buf } | null>
+let runtimePrep = null; // Promise<mod | null>
 
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -17,11 +20,12 @@ const isGiftDay = (d) => !!d?.hasPromo && (!GIFT_OPEN.onlyScratch || !!(d.scratc
 
 // Otvoreni (ogrebani) dani: ikonica postaje otvoren poklon — odmah pri učitavanju i čim se dan ogrebe
 export function showOpenedGifts(root, days) {
-  const src = GIFT_OPEN.openedIcon;
   const first = days.find((d) => d.year != null && d.month != null);
-  if (!GIFT_OPEN.enabled || !src || !first) return;
+  if (!GIFT_OPEN.enabled || !first) return;
 
   const apply = (day) => {
+    const src = giftFor(days.find((d) => d.day === day) || first).openedIcon;
+    if (!src) return;
     // data-gift-managed: novogodišnja tema sama menja ikonicu (React), ne diramo je ovde
     root.querySelectorAll(`[data-day-button][data-day="${day}"] img[data-promo-icon]:not([data-gift-managed])`).forEach((img) => {
       if (img.dataset.giftOpened) return;
@@ -42,26 +46,59 @@ export function showOpenedGifts(root, days) {
   });
 }
 
+// Slike se drže u memoriji (referenca), inače ih browser ponovo proverava na serveru kad zatrebaju
+const kept = new Map();
+function preloadImg(src) {
+  if (!src || kept.has(src)) return;
+  const im = new Image();
+  im.src = src;
+  im.decode?.().catch(() => {});
+  kept.set(src, im);
+}
+
 // Učitaj Rive unapred (u pozadini), da klik nema kašnjenje. Bez fajla → CSS verzija.
 export function prepareGiftOpen(days) {
-  if (rivePrep || !GIFT_OPEN.enabled || !days.some((d) => giftOpenApplies(d))) return;
-  const load = () =>
-    fetch(GIFT_OPEN.rive.src)
-      .then((r) => (r.ok ? r.arrayBuffer() : null))
-      .then(async (buf) => {
-        if (!buf) return null;
-        const mod = await import("@rive-app/canvas");
-        mod.RuntimeLoader.setWasmUrl("/rive/rive.wasm");
-        await new Promise((res) => mod.RuntimeLoader.getInstance(res)); // WASM spreman
-        return { mod, buf };
-      })
-      .catch(() => null);
-  rivePrep = new Promise((res) => {
-    const go = () => load().then(res);
+  if (!GIFT_OPEN.enabled) return;
+  const srcs = new Set();
+  days.forEach((d) => {
+    if (!giftOpenApplies(d)) return;
+    const g = giftFor(d);
+    preloadImg(g.openedIcon); // da u pop-upu i kartici ne kasni
+    preloadImg(g.heroOpenedIcon);
+    if (!g.calm) srcs.add(g.src); // mirna scena ne koristi Rive
+  });
+  srcs.forEach((src) => {
+    if (!rivePrep.has(src)) rivePrep.set(src, idle(() => loadRive(src)));
+  });
+}
+
+const idle = (fn) =>
+  new Promise((res) => {
+    const go = () => fn().then(res);
     if ("requestIdleCallback" in window) requestIdleCallback(go, { timeout: 3000 });
     else setTimeout(go, 1500);
   });
+
+function loadRuntime() {
+  runtimePrep ||= import("@rive-app/canvas")
+    .then(async (mod) => {
+      mod.RuntimeLoader.setWasmUrl("/rive/rive.wasm");
+      await new Promise((res) => mod.RuntimeLoader.getInstance(res)); // WASM spreman
+      return mod;
+    })
+    .catch(() => null);
+  return runtimePrep;
 }
+
+const loadRive = (src) =>
+  fetch(src)
+    .then((r) => (r.ok ? r.arrayBuffer() : null))
+    .then(async (buf) => {
+      if (!buf) return null;
+      const mod = await loadRuntime();
+      return mod ? { mod, buf } : null;
+    })
+    .catch(() => null);
 
 // Pravougaonik koji slika stvarno zauzima (object-fit / object-position)
 function contentRect(img) {
@@ -91,6 +128,19 @@ function contentRect(img) {
   return { left: r.left + off(px, r.width - w), top: r.top + off(py, r.height - h), width: w, height: h };
 }
 
+// Rive sloj tako da ikonica pada tačno na deo animacije iconBox = [x0, y0, x1, y1] (udeo kvadratnog artboarda)
+// — za animacije gde predmet nije u sredini (šampanjac: flaša dole, konfete iznad)
+function makeLayerBox(rect, [x0, y0, x1, y1]) {
+  const w = rect.width / (x1 - x0);
+  const h = rect.height / (y1 - y0);
+  const el = document.createElement("div");
+  el.className = "gift-open";
+  el.setAttribute("aria-hidden", "true");
+  Object.assign(el.style, { left: `${rect.left - x0 * w}px`, top: `${rect.top - y0 * h}px`, width: `${w}px`, height: `${h}px` });
+  sceneRoot().append(el);
+  return el;
+}
+
 function makeLayer(rect, pad = 0) {
   const el = document.createElement("div");
   el.className = "gift-open";
@@ -104,12 +154,12 @@ function makeLayer(rect, pad = 0) {
         height: `${size}px`,
       }
     : { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` });
-  document.body.append(el);
+  sceneRoot().append(el);
   return el;
 }
 
 // Pušta animaciju; onReveal se zove kad treba otvoriti pop-up. Vraća false ako nema šta da se animira.
-export function playGiftOpen(btn, { onReveal }) {
+export function playGiftOpen(btn, { onReveal, entry }) {
   const img = btn.querySelector("img[data-promo-icon]");
   if (!img || !img.complete || !img.naturalWidth) return false;
   const rect = contentRect(img);
@@ -144,18 +194,26 @@ export function playGiftOpen(btn, { onReveal }) {
     }, GIFT_OPEN.revealAfter + 600);
   };
 
-  if (!rivePrep) {
+  const gift = giftFor(entry);
+  if (gift.calm) {
+    img.style.visibility = "hidden";
+    const font = getComputedStyle(document.querySelector(".ny-hero__title") || document.body).fontFamily;
+    startCalm({ rect, cfg: gift.calm, closedSrc: src, openSrc: gift.openedIcon, font, onReveal: reveal, onDone: restore });
+    return true;
+  }
+  const prepP = rivePrep.get(gift.src);
+  if (!prepP) {
     runCss();
     return true;
   }
 
   // Rive je možda još u učitavanju — ne čekamo: ako nije spreman odmah, CSS
   let settled = false;
-  rivePrep.then((prep) => {
+  prepP.then((prep) => {
     if (settled) return;
     settled = true;
     if (!prep) return runCss();
-    runRive(prep, rect, src, img, { reveal, restore, fallback: runCss });
+    runRive(prep, rect, src, img, gift.rive, { reveal, restore, fallback: runCss, cinema: gift.cinema });
   });
   setTimeout(() => {
     if (!settled) {
@@ -166,18 +224,37 @@ export function playGiftOpen(btn, { onReveal }) {
   return true;
 }
 
-function runRive({ mod, buf }, rect, src, img, { reveal, restore, fallback }) {
-  const cfg = GIFT_OPEN.rive;
+function runRive({ mod, buf }, rect, src, img, cfg, { reveal, restore, fallback, cinema }) {
   const { Rive, Layout, Fit, Alignment, decodeImage } = mod;
-  const layer = makeLayer(rect, (1 / cfg.iconScale - 1) / 2);
+  const layer = cfg.iconBox ? makeLayerBox(rect, cfg.iconBox) : makeLayer(rect, (1 / cfg.iconScale - 1) / 2);
   const canvas = document.createElement("canvas");
   layer.append(canvas);
+  if (cinema) {
+    // kadar: canvas odmah u konačnoj (velikoj) veličini, da Rive ne bude mutan kad naraste
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    const { s } = cinemaTarget(rect, cinema.size);
+    canvas.width = Math.round(parseFloat(layer.style.width) * s * dpr);
+    canvas.height = Math.round(parseFloat(layer.style.height) * s * dpr);
+  }
 
   let rive = null;
   let done = false;
+  let cin = null;
+  const timers = [];
+  const later = (fn, ms) => timers.push(setTimeout(fn, ms));
   const finish = (ok) => {
     if (done) return;
     done = true;
+    timers.forEach(clearTimeout);
+    if (cin) {
+      cin.exit();
+      setTimeout(reveal, 180); // predmet se prvo ugasi, pa izađe pop-up (da se ne preklapaju)
+      setTimeout(() => {
+        restore();
+        rive?.cleanup();
+      }, 780);
+      return;
+    }
     if (!ok) {
       layer.remove();
       restore();
@@ -215,7 +292,7 @@ function runRive({ mod, buf }, rect, src, img, { reveal, restore, fallback }) {
       },
       onLoad: async () => {
         try {
-          rive.resizeDrawingSurfaceToCanvas();
+          if (!cinema) rive.resizeDrawingSurfaceToCanvas();
           // novi Rive: trigger u view modelu; stari fajlovi: state machine input
           const vmTrigger = rive.viewModelInstance?.trigger(cfg.trigger);
           const input = vmTrigger ? null : rive.stateMachineInputs(cfg.stateMachine)?.find((i) => i.name === cfg.trigger);
@@ -223,8 +300,25 @@ function runRive({ mod, buf }, rect, src, img, { reveal, restore, fallback }) {
           await iconReady;
           layer.classList.add("is-rive");
           img.style.visibility = "hidden";
-          if (vmTrigger) vmTrigger.trigger();
-          else input.fire();
+          const fire = () => (vmTrigger ? vmTrigger.trigger() : input.fire());
+          const taps = cfg.taps || [0];
+          if (cinema) {
+            const font = getComputedStyle(document.querySelector(".ny-hero__title") || document.body).fontFamily;
+            cin = startCinema({ rect, layer, cfg: cinema, title: { kicker: cinema.kicker, text: cinema.title }, font, onSkip: () => finish(true) });
+            // predmet prvo doleti u sredinu, pa tek onda Rive kreće
+            taps.forEach((ms, i) =>
+              later(() => {
+                fire();
+                if (i < taps.length - 1) cin.nudge(i + 1);
+              }, cin.push + ms),
+            );
+            if (taps.length === 1) later(() => cin.nudge(1), cin.push - 60); // poklon: mali trzaj pre otvaranja
+            later(() => cin.hit(), cin.push + cinema.hitAt);
+            later(() => finish(true), cin.push + cinema.hitAt + cinema.hold);
+            return;
+          }
+          // jedan trigger (poklon) ili niz (šampanjac: drmanje, drmanje, pucanje čepa)
+          taps.forEach((ms) => (ms ? setTimeout(fire, ms) : fire()));
           setTimeout(() => finish(true), cfg.revealAfter);
         } catch (e) {
           console.warn("[rive] poklon:", e);
