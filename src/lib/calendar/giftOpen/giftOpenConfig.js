@@ -55,7 +55,7 @@ export const GIFT_OPEN = {
         iconBox: [0.1484, 0.2764, 0.8516, 0.9795], // ikonica = flaša; iznad nje u sloju ima mesta za konfete
         revealAfter: 1900, // bez kadra (rezerva): ms od klika do grebalice
       },
-      cinema: { mood: "champagne", origin: "top", size: 0.62, hitAt: 880, hold: 1250, kicker: "DOČEK {Y}", title: "ŽIVELI!" },
+      cinema: { mood: "champagne", origin: "top", size: 0.54, hitAt: 880, hold: 1250, kicker: "DOČEK {Y}", title: "ŽIVELI!" },
     },
     // Nova godina: zlatni poklon, zlatna prašina, konfete na sve strane
     "1-1": {
@@ -93,7 +93,7 @@ export const GIFT_OPEN = {
         iconBox: [0.1484, 0.2764, 0.8516, 0.9795], // ikonica = flaša; iznad nje u sloju ima mesta za konfete
         revealAfter: 1900, // bez kadra (rezerva): ms od klika do grebalice
       },
-      cinema: { mood: "champagne", origin: "top", size: 0.62, hitAt: 880, hold: 1250, kicker: "SRPSKA NOVA GODINA", title: "ŽIVELI!" },
+      cinema: { mood: "champagne", origin: "top", size: 0.54, hitAt: 880, hold: 1250, kicker: "SRPSKA NOVA GODINA", title: "ŽIVELI!" },
     },
   },
 };
