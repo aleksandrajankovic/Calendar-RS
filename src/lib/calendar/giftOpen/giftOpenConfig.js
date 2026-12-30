@@ -47,7 +47,7 @@ export const GIFT_OPEN = {
       heroOpenedIcon: "/rive/sampanjac-otvoren.webp", // poslednji kadar: otvorena flaša
       icon: "/rive/poklon-zlatni-zatvoren.webp", // traka sa danima
       openedIcon: "/rive/poklon-zlatni-otvoren.webp", // traka i pop-up posle otvaranja
-      cta: "OTČEPI ŠAMPANJAC", // dugme na kartici dana (umesto "OTVORI POKLON")
+      cta: "OTKRIJ ČAROLIJU", // dugme na kartici dana (umesto "OTVORI POKLON")
       rive: {
         stateMachine: "State Machine 1",
         trigger: "tap",
@@ -85,7 +85,7 @@ export const GIFT_OPEN = {
       heroOpenedIcon: "/rive/sampanjac-otvoren.webp", // poslednji kadar: otvorena flaša
       icon: "/rive/poklon-zlatni-zatvoren.webp", // traka sa danima
       openedIcon: "/rive/poklon-zlatni-otvoren.webp", // traka i pop-up posle otvaranja
-      cta: "OTČEPI ŠAMPANJAC", // dugme na kartici dana (umesto "OTVORI POKLON")
+      cta: "OTVORI IZNENAĐENJE", // dugme na kartici dana (umesto "OTVORI POKLON")
       rive: {
         stateMachine: "State Machine 1",
         trigger: "tap",
